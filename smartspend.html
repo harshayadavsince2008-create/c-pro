@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmartSpend</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#07132b;--side:#0b1b3a;--card:#102347cc;--line:#ffffff1a;--text:#eef4ff;--mut:#93a7ca;--g:#34e0a1;--r:#ff7d8a;color-scheme:dark}
+.light{--bg:#f0f4f9;--side:#fff;--card:#fff;--line:#dbe3ee;--text:#0c1a35;--mut:#56688a;--g:#07835b;--r:#c4293c;color-scheme:light}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;display:grid;grid-template-columns:220px 1fr;min-height:100vh;font-family:Manrope,system-ui,sans-serif;background:var(--bg);color:var(--text)}
+aside{background:var(--side);border-right:1px solid var(--line);padding:24px 14px;display:flex;flex-direction:column;gap:6px}
+h1{margin:0 10px 22px;font-size:1.4rem;color:var(--g)}h2{margin:0 0 14px;font-size:1rem}
+aside button{text-align:left;border:0;background:none;color:var(--mut)}
+aside button.on{background:#34e0a122;color:var(--text)}
+main{padding:28px;min-width:0;max-width:1150px}
+.top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:20px}
+.top b{font-size:1.6rem}
+input,select,button,.btn{font:inherit;font-weight:600;padding:10px 13px;border-radius:10px;border:1px solid var(--line);background:var(--side);color:var(--text)}
+button,.btn{cursor:pointer}.pri{background:var(--g);color:var(--bg);border:0}
+:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;backdrop-filter:blur(14px);min-width:0}
+.card small{color:var(--mut)}.card strong{display:block;font-size:1.65rem;margin-top:6px;overflow-wrap:anywhere}
+.two{grid-column:span 2}.four{grid-column:span 4}
+.chart{height:270px;position:relative}
+.in{color:var(--g)}.out{color:var(--r)}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1;min-width:130px}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;margin-top:12px}
+th,td{padding:11px 8px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--mut);font-weight:600}
+.track{height:14px;border-radius:7px;background:var(--line);overflow:hidden;margin:14px 0}
+.track div{height:100%;transition:width .5s}
+#alert{border:1px solid var(--r);color:var(--r);border-radius:12px;padding:14px;margin-bottom:16px;font-weight:800}
+@media(max-width:800px){body{display:block}aside{flex-direction:row;overflow-x:auto;padding:10px}h1{display:none}main{padding:16px}.grid{grid-template-columns:1fr 1fr}.two,.four{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<aside>
+  <h1>SmartSpend</h1>
+  <button data-view="dash" class="on">Dashboard</button>
+  <button data-view="tx">Transactions</button>
+  <button data-view="bud">Budget</button>
+  <button data-view="rep">Reports</button>
+  <button data-view="cat">Categories</button>
+  <button id="theme">Change theme</button>
+</aside>
+<main>
+  <div class="top"><b id="title">Dashboard</b><input type="month" id="month" aria-label="Month"></div>
+  <div id="alert" role="alert" hidden></div>
+
+  <div id="dash">
+    <div class="grid">
+      <div class="card"><small>Balance till this month</small><strong id="bal"></strong></div>
+      <div class="card"><small>Income this month</small><strong id="inc" class="in"></strong></div>
+      <div class="card"><small>Expenses this month</small><strong id="exp" class="out"></strong></div>
+      <div class="card"><small>Savings this month</small><strong id="sav"></strong></div>
+      <div class="card two"><h2>Where the money went</h2><div class="chart"><canvas id="pie"></canvas></div></div>
+      <div class="card two"><h2>Income vs expenses</h2><div class="chart"><canvas id="bars"></canvas></div></div>
+      <div class="card four"><h2>Spending through the month</h2><div class="chart"><canvas id="trend"></canvas></div></div>
+    </div>
+  </div>
+
+  <div id="tx" hidden>
+    <form id="form" class="card row">
+      <select id="type" aria-label="Type"><option value="expense">Expense</option><option value="income">Income</option></select>
+      <input id="name" placeholder="Name" maxlength="49" required>
+      <input id="amount" type="number" min="0.01" step="0.01" placeholder="Amount (₹)" required>
+      <select id="category" aria-label="Category"></select>
+      <input id="date" type="date" required>
+      <button class="pri">Add transaction</button>
+    </form>
+    <div class="card" style="margin-top:16px">
+      <div class="row">
+        <input id="search" placeholder="Search name or category">
+        <button id="export">Export CSV</button>
+        <label class="btn">Import CSV (replaces all)<input id="import" type="file" accept=".csv" hidden></label>
+        <button id="sample">Load sample data</button>
+      </div>
+      <div class="scroll"><table><thead><tr><th>Date</th><th>Name</th><th>Category</th><th>Amount</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+    </div>
+  </div>
+
+  <div id="bud" class="card" hidden>
+    <h2>Monthly spending limit</h2>
+    <input id="budget" type="number" min="0" placeholder="Limit in ₹">
+    <div class="track"><div id="bar"></div></div>
+    <p id="budText"></p>
+  </div>
+
+  <div id="rep" class="card" hidden><h2>Monthly summary</h2><div class="scroll"><table><thead><tr><th>Month</th><th>Income</th><th>Expenses</th><th>Savings</th><th>Top category</th></tr></thead><tbody id="report"></tbody></table></div></div>
+
+  <div id="cat" class="card" hidden>
+    <h2>Add an expense category</h2>
+    <form id="catForm" class="row"><input id="newCat" placeholder="e.g. Education" maxlength="29" required><button class="pri">Add category</button></form>
+    <table><tbody id="cats"></tbody></table>
+  </div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+let data = load("ss_data", []), budget = load("ss_budget", 0);
+let cats = load("ss_cats", ["Food", "Transport", "Shopping", "Entertainment", "Bills", "Other"]);
+const save = () => { try {
+  localStorage.setItem("ss_data", JSON.stringify(data));
+  localStorage.setItem("ss_budget", JSON.stringify(budget));
+  localStorage.setItem("ss_cats", JSON.stringify(cats));
+} catch {} };
+
+const money = n => (n < 0 ? "−₹" : "₹") + Math.abs(n).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+const today = new Date().toLocaleDateString("en-CA");
+const clean = s => { s = String(s).replace(/[,\r\n]/g, " ").trim(); return s.charAt(0).toUpperCase() + s.slice(1); };
+const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+// add in paise so decimals stay exact
+const sum = (list, type) => list.reduce((s, t) => t.type === type ? s + Math.round(t.amount * 100) : s, 0) / 100;
+const inMonth = m => data.filter(t => t.date.startsWith(m));
+const byCategory = list => list.filter(t => t.type === "expense")
+  .reduce((o, t) => (o[t.category] = (o[t.category] || 0) + t.amount, o), {});
+const topCat = list => Object.entries(byCategory(list)).sort((a, b) => b[1] - a[1])[0];
+
+const charts = {};
+function chart(id, type, labels, datasets) {
+  if (!window.Chart) return;
+  charts[id]?.destroy();
+  Chart.defaults.color = getComputedStyle(document.body).getPropertyValue("--mut").trim();
+  charts[id] = new Chart($(id), { type, data: { labels, datasets }, options: { maintainAspectRatio: false } });
+}
+
+function render() {
+  const m = $("month").value || today.slice(0, 7), list = inMonth(m);
+  const inc = sum(list, "income"), exp = sum(list, "expense");
+  const upto = data.filter(t => t.date.slice(0, 7) <= m);
+  $("bal").textContent = money(sum(upto, "income") - sum(upto, "expense"));
+  $("inc").textContent = money(inc);
+  $("exp").textContent = money(exp);
+  $("sav").textContent = money(inc - exp);
+
+  const over = budget > 0 && exp > budget;
+  $("alert").hidden = !over;
+  $("alert").textContent = `⚠️ Budget alert! You are ${money(exp - budget)} over your monthly limit.`;
+  $("bar").style.width = budget ? Math.min(exp / budget * 100, 100) + "%" : "0";
+  $("bar").style.background = over ? "var(--r)" : "var(--g)";
+  $("budText").textContent = budget ? `${money(exp)} spent of ${money(budget)} (${Math.round(exp / budget * 100)}%)` : "Enter a limit to start tracking.";
+
+  const q = $("search").value.toLowerCase();
+  $("rows").innerHTML = list.filter(t => (t.name + " " + t.category).toLowerCase().includes(q))
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .map(t => `<tr><td>${t.date}</td><td>${esc(t.name)}</td><td>${esc(t.category)}</td><td class="${t.type === "income" ? "in" : "out"}">${money(t.amount)}</td><td><button data-del="${data.indexOf(t)}">Delete</button></td></tr>`)
+    .join("") || `<tr><td colspan="5">No matching transactions this month.</td></tr>`;
+
+  const months = [...new Set(data.map(t => t.date.slice(0, 7)))].sort();
+  $("report").innerHTML = [...months].reverse().map(x => {
+    const l = inMonth(x), i = sum(l, "income"), e = sum(l, "expense");
+    return `<tr><td>${x}</td><td>${money(i)}</td><td>${money(e)}</td><td>${money(i - e)}</td><td>${esc(topCat(l)?.[0] ?? "None")}</td></tr>`;
+  }).join("") || `<tr><td colspan="5">Add a transaction to see reports.</td></tr>`;
+
+  $("category").innerHTML = ($("type").value === "income" ? ["Salary", "Pocket money", "Other"] : cats)
+    .map(c => `<option>${esc(c)}</option>`).join("");
+  $("cats").innerHTML = cats.map((c, i) => `<tr><td>${esc(c)}</td><td><button data-cat="${i}">Remove</button></td></tr>`).join("");
+
+  if ($("dash").hidden) return;
+  const pie = byCategory(list);
+  chart("pie", "doughnut", Object.keys(pie), [{ data: Object.values(pie), borderWidth: 0,
+    backgroundColor: ["#34e0a1", "#4da3ff", "#ffc857", "#ff7d8a", "#a78bfa", "#22d3ee", "#94a3b8"] }]);
+  const last = months.filter(x => x <= m).slice(-6);
+  chart("bars", "bar", last, ["income", "expense"].map((type, i) => ({
+    label: ["Income", "Expenses"][i], data: last.map(x => sum(inMonth(x), type)),
+    backgroundColor: ["#34e0a1", "#ff7d8a"][i], borderRadius: 6 })));
+  const days = [...new Set(list.filter(t => t.type === "expense").map(t => t.date))].sort();
+  chart("trend", "line", days, [{ label: "Spent per day (₹)", data: days.map(d => sum(list.filter(t => t.date === d), "expense")),
+    borderColor: "#4da3ff", backgroundColor: "#4da3ff33", fill: true, tension: .25 }]);
+}
+
+document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => {
+  document.querySelectorAll("[data-view]").forEach(x => {
+    x.classList.toggle("on", x === b);
+    $(x.dataset.view).hidden = x !== b;
+  });
+  $("title").textContent = b.textContent;
+  render();
+});
+document.body.onclick = e => {
+  const { del, cat } = e.target.dataset;
+  if (del !== undefined) data.splice(del, 1);
+  else if (cat !== undefined) cats.splice(cat, 1);
+  else return;
+  save(); render();
+};
+$("form").onsubmit = e => {
+  e.preventDefault();
+  const name = clean($("name").value);
+  if (!name || !$("category").value) return;
+  data.push({ type: $("type").value, name, category: $("category").value, amount: Number($("amount").value), date: $("date").value });
+  $("month").value = $("date").value.slice(0, 7);
+  $("name").value = $("amount").value = "";
+  save(); render();
+};
+$("catForm").onsubmit = e => {
+  e.preventDefault();
+  const c = clean($("newCat").value);
+  if (c && !cats.includes(c)) cats.push(c);
+  $("newCat").value = "";
+  save(); render();
+};
+$("budget").oninput = () => { budget = Number($("budget").value); save(); render(); };
+$("type").onchange = $("search").oninput = $("month").onchange = render;
+$("theme").onclick = () => { document.body.classList.toggle("light"); render(); };
+$("sample").onclick = () => {
+  if (data.length) { alert("Sample data loads only when there are no transactions."); return; }
+  const now = new Date();
+  for (let k = 5; k >= 0; k--) {
+    const m = new Date(now.getFullYear(), now.getMonth() - k, 1).toLocaleDateString("en-CA").slice(0, 7);
+    [["income", "Allowance", "Pocket money", 5000, "01"], ["expense", "Lunch", "Food", 900 + k * 60, "03"],
+     ["expense", "Bus pass", "Transport", 400, "06"], ["expense", "Clothes", "Shopping", 700 + (k % 3) * 250, "12"],
+     ["expense", "Movie", "Entertainment", 250, "18"], ["expense", "Phone recharge", "Bills", 299, "22"]]
+      .forEach(([type, name, category, amount, d]) => data.push({ type, name, category, amount, date: `${m}-${d}` }));
+  }
+  save(); render();
+};
+$("export").onclick = () => {
+  const rows = data.map(t => [t.type, t.name, t.category, t.amount.toFixed(2), t.date].join(","));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([["type,name,category,amount,date", ...rows].join("\n") + "\n"], { type: "text/csv" }));
+  a.download = "expenses.csv";
+  a.click();
+};
+$("import").onchange = async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const rows = (await file.text()).split(/\r?\n/).map(l => l.split(","))
+    .filter(p => p.length === 5 && ["income", "expense"].includes(p[0]) && Number(p[3]) > 0 && /^\d{4}-\d\d-\d\d$/.test(p[4]))
+    .map(([type, name, category, amount, date]) => ({ type, name: clean(name), category: clean(category), amount: Number(amount), date }));
+  e.target.value = "";
+  if (!rows.length) { alert("No valid rows found in that file."); return; }
+  data = rows;
+  rows.forEach(t => { if (t.type === "expense" && !cats.includes(t.category)) cats.push(t.category); });
+  $("month").value = rows.map(t => t.date).sort().pop().slice(0, 7);
+  save(); render();
+};
+$("month").value = today.slice(0, 7);
+$("date").value = today;
+$("budget").value = budget || "";
+render();
+</script>
+</body>
+</html>
